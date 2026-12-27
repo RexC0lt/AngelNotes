@@ -22,6 +22,12 @@ Requirements: JDK 17 and Android SDK 35. The app supports Android 8.0 (API 26) a
 
 The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
+## GitHub Actions
+
+The **Android APK** workflow runs unit tests, Lint, and the debug build. Dispatch it with a release tag to attach the debug-signed APK to a GitHub prerelease. Tag pushes also trigger the workflow.
+
+Debug signatures are intended for testing and sideloading, not production distribution or Play Store uploads.
+
 ## Design
 
 The native Compose interface adapts the control-room aesthetic of [EVA-UI](https://www.ff.bio/ui/evangelion); it does not embed or depend on the reference React components.
