@@ -2,11 +2,26 @@
 
 AngelNotes is a local-first Android notekeeping app with a Neon Genesis Evangelion-inspired tactical control-room interface.
 
-## Direction
+## Features
 
-- Native Android with Kotlin and Jetpack Compose
-- Local note storage with Room
+- Create, edit, and permanently delete notes stored on-device with Room
+- Search note titles and content
+- Pin important records to the top of the archive
+- Assign Routine, Elevated, or Critical priority levels
 - Dense status panels, technical labels, warning indicators, and Japanese annotations
-- Create, edit, delete, search, and organize notes
+- Offline-only operation with no account or network dependency
 
-UI reference: [EVA-UI](https://www.ff.bio/ui/evangelion)
+## Build
+
+Requirements: JDK 17 and Android SDK 35. The app supports Android 8.0 (API 26) and newer.
+
+```bash
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+```
+
+The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Design
+
+The native Compose interface adapts the control-room aesthetic of [EVA-UI](https://www.ff.bio/ui/evangelion); it does not embed or depend on the reference React components.
