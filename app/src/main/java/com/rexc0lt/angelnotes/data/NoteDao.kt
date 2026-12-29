@@ -2,6 +2,7 @@ package com.rexc0lt.angelnotes.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
@@ -12,6 +13,9 @@ interface NoteDao {
 
     @Insert
     suspend fun insert(note: Note)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(notes: List<Note>)
 
     @Query(
         "UPDATE notes SET title = :title, content = :content, priority = :priority, " +
@@ -31,4 +35,7 @@ interface NoteDao {
 
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM notes")
+    suspend fun deleteAll()
 }

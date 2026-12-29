@@ -1,6 +1,8 @@
 package com.rexc0lt.angelnotes.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -34,10 +37,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.rexc0lt.angelnotes.NotesUiState
+import com.rexc0lt.angelnotes.data.ImageStore
 import com.rexc0lt.angelnotes.data.NoteDraft
 import com.rexc0lt.angelnotes.data.NotePriority
 import com.rexc0lt.angelnotes.ui.components.DeleteNoteDialog
@@ -54,6 +60,7 @@ import com.rexc0lt.angelnotes.ui.components.EvaTextField
 import com.rexc0lt.angelnotes.ui.components.StatusLight
 import com.rexc0lt.angelnotes.ui.components.evaGrid
 import com.rexc0lt.angelnotes.ui.components.priorityColor
+import com.rexc0lt.angelnotes.ui.markdown.MarkdownRenderer
 import com.rexc0lt.angelnotes.ui.theme.EvaBlack
 import com.rexc0lt.angelnotes.ui.theme.EvaGreen
 import com.rexc0lt.angelnotes.ui.theme.EvaGreenDim
@@ -64,10 +71,13 @@ import com.rexc0lt.angelnotes.ui.theme.EvaPanel
 import com.rexc0lt.angelnotes.ui.theme.EvaPanelRaised
 import com.rexc0lt.angelnotes.ui.theme.EvaRed
 import com.rexc0lt.angelnotes.ui.theme.EvaText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
 fun NoteEditorScreen(
     state: NotesUiState,
+    imageStore: ImageStore,
     onBack: () -> Unit,
     onSave: (NoteDraft) -> Unit,
     onDelete: (Long) -> Unit,
@@ -79,6 +89,32 @@ fun NoteEditorScreen(
     var priority by remember(note?.id) { mutableStateOf(note?.priority ?: NotePriority.STANDARD) }
     var isPinned by remember(note?.id) { mutableStateOf(note?.isPinned ?: false) }
     var showDeleteDialog by remember(note?.id) { mutableStateOf(false) }
+    var isPreview by remember(note?.id) { mutableStateOf(false) }
+    var isImportingImage by remember(note?.id) { mutableStateOf(false) }
+    var imageError by remember(note?.id) { mutableStateOf<String?>(null) }
+    val coroutineScope = rememberCoroutineScope()
+    val imageLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            isImportingImage = true
+            imageError = null
+            coroutineScope.launch {
+                try {
+                    val path = imageStore.importImage(uri)
+                    content = appendImageMarkdown(content, path)
+                    isPreview = true
+                    onClearError()
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    imageError = exception.localizedMessage ?: "IMAGE IMPORT FAILED // 画像読込失敗"
+                } finally {
+                    isImportingImage = false
+                }
+            }
+        }
+    }
 
     BackHandler(onBack = onBack)
 
@@ -170,17 +206,76 @@ fun NoteEditorScreen(
                 }
             }
 
-            SectionLabel("03 // MEMO DATA")
-            EvaTextField(
-                value = content,
-                onValueChange = {
-                    content = it
-                    onClearError()
-                },
-                label = "NOTE CONTENT // 記録内容",
-                minLines = 10,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                EvaLabel(
+                    text = "03 // MEMO DATA",
+                    modifier = Modifier.weight(1f),
+                    color = EvaGreen,
+                )
+                TextButton(onClick = { isPreview = false }) {
+                    Text(
+                        "WRITE",
+                        color = if (!isPreview) EvaGreen else EvaMuted,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+                TextButton(onClick = { isPreview = true }) {
+                    Text(
+                        "PREVIEW",
+                        color = if (isPreview) EvaGreen else EvaMuted,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
 
+            OutlinedButton(
+                onClick = { imageLauncher.launch(arrayOf("image/*")) },
+                enabled = !isImportingImage,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(3.dp),
+                border = BorderStroke(1.dp, EvaGreenDim),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = EvaGreen),
+            ) {
+                Icon(Icons.Outlined.Image, contentDescription = null)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = if (isImportingImage) "IMPORTING IMAGE // 読込中" else "EMBED IMAGE // 画像を追加",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+
+            if (isPreview) {
+                EvaPanel(accentColor = EvaGreen) {
+                    if (content.isBlank()) {
+                        EvaLabel(text = "NO CONTENT // 記録なし")
+                    } else {
+                        MarkdownRenderer(
+                            source = content,
+                            imageStore = imageStore,
+                            textColor = EvaText,
+                        )
+                    }
+                }
+            } else {
+                EvaTextField(
+                    value = content,
+                    onValueChange = {
+                        content = it
+                        onClearError()
+                    },
+                    label = "MARKDOWN SOURCE // 記録内容",
+                    minLines = 10,
+                )
+                EvaLabel(
+                    text = "# HEADERS  •  - [ ] CHECKLISTS  •  ``` CODE  •  > QUOTES  •  **BOLD**  •  *ITALIC*",
+                )
+            }
+
+            if (imageError != null) {
+                EvaPanel(accentColor = EvaRed) {
+                    EvaLabel(text = imageError!!, color = EvaRed)
+                }
+            }
             if (state.errorMessage != null) {
                 EvaPanel(accentColor = EvaRed) {
                     EvaLabel(text = state.errorMessage, color = EvaRed)
@@ -254,6 +349,15 @@ fun NoteEditorScreen(
             },
             onDismiss = { showDeleteDialog = false },
         )
+    }
+}
+
+private fun appendImageMarkdown(content: String, path: String): String {
+    val image = "![Embedded image]($path)"
+    return if (content.isBlank()) {
+        "$image\n"
+    } else {
+        "${content.trimEnd()}\n\n$image\n"
     }
 }
 

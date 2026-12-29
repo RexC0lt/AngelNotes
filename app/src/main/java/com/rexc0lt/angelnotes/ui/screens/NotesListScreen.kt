@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rexc0lt.angelnotes.NotesUiState
+import com.rexc0lt.angelnotes.data.ImageStore
 import com.rexc0lt.angelnotes.data.Note
 import com.rexc0lt.angelnotes.ui.components.DeleteNoteDialog
 import com.rexc0lt.angelnotes.ui.components.EvaLabel
@@ -53,6 +55,7 @@ import com.rexc0lt.angelnotes.ui.components.PriorityTag
 import com.rexc0lt.angelnotes.ui.components.StatusLight
 import com.rexc0lt.angelnotes.ui.components.evaGrid
 import com.rexc0lt.angelnotes.ui.components.priorityColor
+import com.rexc0lt.angelnotes.ui.markdown.MarkdownRenderer
 import com.rexc0lt.angelnotes.ui.theme.EvaBlack
 import com.rexc0lt.angelnotes.ui.theme.EvaGreen
 import com.rexc0lt.angelnotes.ui.theme.EvaGreenDim
@@ -69,11 +72,13 @@ import java.util.Locale
 @Composable
 fun NotesListScreen(
     state: NotesUiState,
+    imageStore: ImageStore,
     onQueryChange: (String) -> Unit,
     onOpenNote: (Note) -> Unit,
     onNewNote: () -> Unit,
     onTogglePin: (Note) -> Unit,
     onDeleteNote: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<Note?>(null) }
 
@@ -103,7 +108,7 @@ fun NotesListScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                ArchiveHeader()
+                ArchiveHeader(onOpenSettings)
             }
             item {
                 EvaTextField(
@@ -195,6 +200,7 @@ fun NotesListScreen(
                 items(items = state.notes, key = { note -> note.id }) { note ->
                     NoteCard(
                         note = note,
+                        imageStore = imageStore,
                         onOpen = { onOpenNote(note) },
                         onTogglePin = { onTogglePin(note) },
                         onDelete = { pendingDelete = note },
@@ -217,7 +223,7 @@ fun NotesListScreen(
 }
 
 @Composable
-private fun ArchiveHeader() {
+private fun ArchiveHeader(onOpenSettings: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -229,6 +235,13 @@ private fun ArchiveHeader() {
                 color = EvaGreenDim,
             )
             StatusLight(label = "LINK ACTIVE")
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    Icons.Outlined.Settings,
+                    contentDescription = "Privacy and backup settings",
+                    tint = EvaGreen,
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
         Text(
@@ -305,6 +318,7 @@ private fun EmptyArchive(query: String) {
 @Composable
 private fun NoteCard(
     note: Note,
+    imageStore: ImageStore,
     onOpen: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
@@ -335,12 +349,11 @@ private fun NoteCard(
         )
         if (note.content.isNotBlank()) {
             Spacer(Modifier.height(7.dp))
-            Text(
-                text = note.content,
-                color = EvaMuted,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium,
+            MarkdownRenderer(
+                source = note.content,
+                imageStore = imageStore,
+                textColor = EvaMuted,
+                maxBlocks = 5,
             )
         }
         Spacer(Modifier.height(8.dp))
