@@ -209,5 +209,9 @@ class NotesViewModelTest {
         override suspend fun deleteNote(id: Long) {
             notes.update { current -> current.filterNot { it.id == id } }
         }
+
+        override suspend fun replaceAll(notes: List<Note>) {
+            this.notes.value = notes
+        }
     }
 }

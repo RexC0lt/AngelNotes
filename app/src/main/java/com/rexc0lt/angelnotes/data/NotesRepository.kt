@@ -1,5 +1,6 @@
 package com.rexc0lt.angelnotes.data
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 
 interface NotesRepository {
@@ -12,9 +13,13 @@ interface NotesRepository {
     suspend fun setPinned(id: Long, isPinned: Boolean)
 
     suspend fun deleteNote(id: Long)
+
+    suspend fun replaceAll(notes: List<Note>)
 }
 
-class RoomNotesRepository(private val noteDao: NoteDao) : NotesRepository {
+class RoomNotesRepository(private val database: AngelNotesDatabase) : NotesRepository {
+    private val noteDao = database.noteDao()
+
     override fun observeNotes(): Flow<List<Note>> = noteDao.observeNotes()
 
     override suspend fun createNote(draft: NoteDraft) {
@@ -48,5 +53,12 @@ class RoomNotesRepository(private val noteDao: NoteDao) : NotesRepository {
 
     override suspend fun deleteNote(id: Long) {
         noteDao.delete(id)
+    }
+
+    override suspend fun replaceAll(notes: List<Note>) {
+        database.withTransaction {
+            noteDao.deleteAll()
+            noteDao.insertAll(notes)
+        }
     }
 }
